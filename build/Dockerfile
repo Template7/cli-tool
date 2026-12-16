@@ -1,5 +1,5 @@
 # keep the Go version in sync with .github/workflows/test.yaml
-FROM golang:1.27.4-alpine AS builder
+FROM golang:1.27.5-alpine AS builder
 ARG VERSION=dev
 
 WORKDIR /src
@@ -8,7 +8,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-X main.version=$VERSION" -o /out/template7-cli ./cmd/template7-cli
 
-FROM alpine:3.22
+FROM alpine:3.25
 
 # fixed numeric ids, like the backend image
 RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
