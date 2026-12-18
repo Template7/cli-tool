@@ -27,22 +27,26 @@ make image            # docker image template7-cli:<version>
 
 ## Before you start
 
-The tool logs in as the backend's one admin, which you create once with the backend itself:
-
-```sh
-kubectl -n template7 exec -it deploy/backend -- ./backend create-admin --username admin
-```
-
-Then give the tool the backend's address and the admin password:
+The tool acts as the backend's one admin, who signs in with Google. Set that up once: see "The
+admin account" in the [backend's README](https://github.com/Template7/backend#the-admin-account),
+and add `http://localhost:8765/` to the OAuth client's authorized redirect URIs. Then:
 
 ```sh
 export T7_ENDPOINT=http://localhost:31080   # the default; the local Helm install's NodePort
-export T7_ADMIN_PASSWORD=...                 # or leave it unset and get a prompt
+template7-cli login                         # opens the browser
 ```
+
+The session is saved per backend, in a file only you can read, under your config directory
+(`~/Library/Application Support/template7-cli` on macOS, `~/.config/template7-cli` on Linux).
+Anyone who has the file is the admin until the session ends: with `template7-cli logout`, after 7
+days without use, or after 30 days. On a remote machine, forward the port
+(`ssh -L 8765:localhost:8765 ...`) and open the printed address in your own browser.
 
 ## Commands
 
 ```sh
+template7-cli login                  # sign in as the admin, with Google
+template7-cli logout                 # end that session
 template7-cli users create -n 10     # create and activate fakeuser001..fakeuser010 (existing ones are kept)
 template7-cli users list
 template7-cli seed -c usd -a 1000    # deposit 1000 usd into each test user's wallet
@@ -75,10 +79,9 @@ user whose wallet holds money. It never touches the admin or users without the p
 | Flag | Env | Default | |
 |:-----|:----|:--------|:-|
 | `--endpoint`, `-e` | `T7_ENDPOINT` | `http://localhost:31080` | backend base URL |
-| `--admin` | `T7_ADMIN_USERNAME` | `admin` | admin username |
-| | `T7_ADMIN_PASSWORD` | prompt | admin password (no flag, so it stays out of shell history) |
 | `--prefix`, `-p` | `T7_PREFIX` | `fakeuser` | test users are `<prefix>001`, `<prefix>002`, ... |
 | `--user-password` | `T7_USER_PASSWORD` | `fake-password` | the test users' password |
+| `login --port` | `T7_LOGIN_PORT` | `8765` | local port Google returns the browser to; must match the redirect URI |
 | `--log-level` | `T7_LOG_LEVEL` | `info` | logs go to stderr, results to stdout |
 
 `template7-cli <command> --help` lists each command's own flags.
@@ -93,4 +96,5 @@ against a local backend (see the [deployment repo](https://github.com/Template7/
 |:-----|:-----|
 | `cmd/template7-cli` | `main` |
 | `internal/cmd` | the commands, and the simulation's choice of move |
-| `internal/api` | client for the backend's HTTP API: login and re-login, 429 retries with `Retry-After`, idempotency keys on money calls |
+| `internal/google` | the browser sign-in |
+| `internal/api` | client for the backend's HTTP API: login, session refresh, 429 retries with `Retry-After`, idempotency keys on money calls |

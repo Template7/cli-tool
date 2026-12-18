@@ -82,7 +82,7 @@ func setupAdmin(ctx context.Context, cmd *cli.Command) (*env, *api.Client, error
 	if err != nil {
 		return nil, nil, err
 	}
-	admin, err := e.admin(ctx)
+	admin, err := e.api.Admin(ctx, e.store)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -23,6 +23,7 @@ const (
 
 	CodeUserAlreadyExist       = 1033
 	CodeInsufficientBalance    = 1047
+	CodeInvalidRefreshToken    = 1054
 	CodeTooManyRequests        = 1057
 	CodeWalletNotEmpty         = 1060
 	CodeBalanceLimitExceeded   = 1063
@@ -34,7 +35,7 @@ const (
 	maxBody     = 4 << 20
 	maxAttempts = 4 // per request, when the backend answers 429
 	maxWait     = 70 * time.Second
-	reLoginIn   = 30 * time.Second // log in again this long before the token expires
+	reLoginIn   = 30 * time.Second // log in again or refresh this long before the token expires
 )
 
 // Error is a response the backend refused.
@@ -55,7 +56,8 @@ func HasCode(err error, code int) bool {
 	return errors.As(err, &e) && e.Code == code
 }
 
-// Client calls the backend; Login returns one that sends the account's token.
+// Client calls the backend; Login (a user) and Admin return one that sends the
+// account's token.
 type Client struct {
 	base string
 	http *http.Client
@@ -74,6 +76,7 @@ func New(base string, log *logger.Logger) *Client {
 
 type session struct {
 	username, password string
+	store              SessionStore // the admin's, instead of a password
 
 	mu      sync.Mutex
 	token   string
@@ -103,22 +106,20 @@ func (c *Client) token(ctx context.Context) (string, error) {
 	s := c.auth
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.store != nil {
+		return c.storedToken(ctx, s.store)
+	}
 	if s.token != "" && time.Until(s.expires) > reLoginIn {
 		return s.token, nil
 	}
 
-	var data struct {
-		AccessToken string `json:"accessToken"`
-		ExpiresIn   int64  `json:"expiresIn"`
-	}
-	anon := *c
-	anon.auth = nil
+	var data tokens
 	body := map[string]string{"username": s.username, "password": s.password}
-	if err := anon.call(ctx, http.MethodPost, "/api/v1/login/native", body, nil, &data); err != nil {
+	if err := c.anon().call(ctx, http.MethodPost, "/api/v1/login/native", body, nil, &data); err != nil {
 		return "", fmt.Errorf("log in as %s: %w", s.username, err)
 	}
 	s.token = data.AccessToken
-	s.expires = time.Now().Add(time.Duration(data.ExpiresIn) * time.Second)
+	s.expires = data.expires()
 	return s.token, nil
 }
 
