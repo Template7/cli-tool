@@ -5,13 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/Template7/cli-tool/internal/api"
 	"github.com/Template7/common/logger"
 	"github.com/urfave/cli/v3"
-	"golang.org/x/term"
 )
 
 // App is the template7-cli command line.
@@ -21,8 +19,7 @@ func App(version string) *cli.Command {
 		Usage:   "Seed and exercise a Template7 backend with test users",
 		Version: version,
 		Description: "Test users are named <prefix>001, <prefix>002, ... and share one password.\n" +
-			"Admin commands log in as the admin made with `backend create-admin`; the password\n" +
-			"comes from T7_ADMIN_PASSWORD or, on a terminal, a prompt.\n\n" +
+			"The other commands act as the admin: run `template7-cli login` first.\n\n" +
 			"Meant for local and test environments: it creates, funds and deletes accounts.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{
@@ -31,12 +28,6 @@ func App(version string) *cli.Command {
 				Usage:   "backend base URL",
 				Value:   "http://localhost:31080",
 				Sources: cli.EnvVars("T7_ENDPOINT"),
-			},
-			&cli.StringFlag{
-				Name:    "admin",
-				Usage:   "admin username",
-				Value:   "admin",
-				Sources: cli.EnvVars("T7_ADMIN_USERNAME"),
 			},
 			&cli.StringFlag{
 				Name:    "prefix",
@@ -58,7 +49,7 @@ func App(version string) *cli.Command {
 				Sources: cli.EnvVars("T7_LOG_LEVEL"),
 			},
 		},
-		Commands: []*cli.Command{usersCommand(), seedCommand(), simulateCommand(), demoCommand()},
+		Commands: []*cli.Command{loginCommand(), logoutCommand(), usersCommand(), seedCommand(), simulateCommand(), demoCommand()},
 	}
 }
 
@@ -67,7 +58,7 @@ type env struct {
 	api          *api.Client
 	log          *logger.Logger
 	endpoint     string
-	adminName    string
+	store        fileStore // the admin session
 	prefix       string
 	userPassword string
 }
@@ -75,7 +66,6 @@ type env struct {
 func newEnv(cmd *cli.Command) (*env, error) {
 	e := &env{
 		endpoint:     cmd.String("endpoint"),
-		adminName:    cmd.String("admin"),
 		prefix:       cmd.String("prefix"),
 		userPassword: cmd.String("user-password"),
 	}
@@ -85,27 +75,13 @@ func newEnv(cmd *cli.Command) (*env, error) {
 	if len(e.userPassword) < 8 {
 		return nil, errors.New("--user-password must be at least 8 characters")
 	}
+	var err error
+	if e.store, err = newFileStore(e.endpoint); err != nil {
+		return nil, err
+	}
 	e.log = logger.New(cmd.String("log-level"), "console", "")
 	e.api = api.New(e.endpoint, e.log)
 	return e, nil
-}
-
-// admin logs in as the admin.
-func (e *env) admin(ctx context.Context) (*api.Client, error) {
-	pw := os.Getenv("T7_ADMIN_PASSWORD")
-	if pw == "" {
-		if !term.IsTerminal(int(os.Stdin.Fd())) {
-			return nil, errors.New("set T7_ADMIN_PASSWORD (stdin is not a terminal, so there is no prompt)")
-		}
-		fmt.Fprintf(os.Stderr, "password for %s: ", e.adminName)
-		b, err := term.ReadPassword(int(os.Stdin.Fd()))
-		fmt.Fprintln(os.Stderr)
-		if err != nil {
-			return nil, err
-		}
-		pw = string(b)
-	}
-	return e.api.Login(ctx, e.adminName, pw)
 }
 
 // username is the name of the i-th test user, from 1.
