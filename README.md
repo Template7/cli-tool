@@ -38,8 +38,8 @@ template7-cli login                         # opens the browser
 
 The session is saved per backend, in a file only you can read, under your config directory
 (`~/Library/Application Support/template7-cli` on macOS, `~/.config/template7-cli` on Linux).
-Anyone who has the file is the admin until the session ends: with `template7-cli logout`, after 7
-days without use, or after 30 days. On a remote machine, forward the port
+Anyone who has the file is the admin until the session ends: with `template7-cli logout`, after 30
+minutes without use, or after 24 hours. On a remote machine, forward the port
 (`ssh -L 8765:localhost:8765 ...`) and open the printed address in your own browser.
 
 ## Commands

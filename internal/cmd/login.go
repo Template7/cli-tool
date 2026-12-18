@@ -21,7 +21,7 @@ func loginCommand() *cli.Command {
 		Name:  "login",
 		Usage: "Sign in as the admin with Google, in the browser",
 		Description: "The session is kept in your config directory for the other commands, until `logout`,\n" +
-			"7 days without use, or 30 days.",
+			"30 minutes without use, or 24 hours.",
 		Flags: []cli.Flag{
 			&cli.IntFlag{
 				Name:    "port",
