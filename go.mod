@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/Template7/common v1.2.0
 	github.com/google/uuid v1.6.0
-	github.com/urfave/cli/v3 v3.15.0
+	github.com/urfave/cli/v3 v3.15.2
 )
 
 require (
